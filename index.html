@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Téléchargeur Vidéo</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;justify-content:center;padding:24px}
+ .card{background:#1e293b;border-radius:14px;padding:24px;width:100%;max-width:520px}
+ h1{margin-top:0;font-size:1.3rem}
+ input{width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;box-sizing:border-box;margin-bottom:6px}
+ button{margin-top:10px;padding:12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;width:100%}
+ button:disabled{opacity:.5}
+ .alt{background:#475569}
+ #preview{display:none;margin-top:16px}
+ #preview img{width:100%;border-radius:8px}
+ #msg{margin-top:12px;font-size:.9rem;color:#fbbf24;word-break:break-word}
+ details{margin-top:16px;font-size:.85rem;color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📥 Télécharger vidéo / Reel</h1>
+  <input id="url" placeholder="Collez le lien (Instagram, TikTok, Facebook, X, YouTube…)">
+  <button id="check">Analyser</button>
+  <div id="preview">
+    <img id="thumb" alt="">
+    <p id="title"></p>
+    <button id="dlVideo">⬇️ Télécharger MP4</button>
+    <button id="dlAudio" class="alt">🎵 Télécharger MP3</button>
+  </div>
+  <div id="msg"></div>
+  <details>
+    <summary>⚙️ URL du serveur (API)</summary>
+    <input id="api" placeholder="https://mon-backend.onrender.com">
+    <button id="saveApi" class="alt">Enregistrer</button>
+  </details>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const msg = t => $("msg").textContent = t || "";
+let API = (localStorage.getItem("api") || window.DEFAULT_API || "").replace(/\/$/, "");
+$("api").value = API;
+$("saveApi").onclick = () => {
+  API = $("api").value.trim().replace(/\/$/, "");
+  localStorage.setItem("api", API); msg("URL du serveur enregistrée.");
+};
+
+$("check").onclick = async () => {
+  const url = $("url").value.trim();
+  if (!url) return msg("Collez un lien.");
+  if (!API && location.hostname.endsWith("github.io")) return msg("Renseignez d'abord l'URL du serveur (⚙️).");
+  msg("Analyse…"); $("preview").style.display = "none";
+  try {
+    const r = await fetch(API + "/api/info?url=" + encodeURIComponent(url));
+    const d = await r.json();
+    if (d.error) return msg("Erreur : " + d.error);
+    $("thumb").src = d.thumbnail || "";
+    $("title").textContent = (d.title || "") + (d.uploader ? " — " + d.uploader : "");
+    $("preview").style.display = "block"; msg("");
+  } catch (e) { msg("Serveur injoignable."); }
+};
+
+async function dl(mode) {
+  const url = $("url").value.trim();
+  msg("Téléchargement en cours, patientez…");
+  try {
+    const r = await fetch(`${API}/api/download?mode=${mode}&url=` + encodeURIComponent(url));
+    if (!r.ok) { const d = await r.json(); return msg("Erreur : " + d.error); }
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = mode === "audio" ? "audio.mp3" : "video.mp4";
+    a.click(); msg("✅ Terminé");
+  } catch (e) { msg("Échec du téléchargement."); }
+}
+$("dlVideo").onclick = () => dl("video");
+$("dlAudio").onclick = () => dl("audio");
+</script>
+</body>
+</html>
